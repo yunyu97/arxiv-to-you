@@ -1,0 +1,24 @@
+{
+  "match": "yunyu97.github.io",
+  "name": "Yulun Li",
+  "categories": ["hep-ph", "hep-ex", "nucl-ex", "nucl-th", "astro-ph.HE", "physics.ins-det"],
+  "topics": [
+    {"name": "Heavy neutral leptons", "weight": 3, "phrases": ["heavy neutral lepton", "HNL", "sterile neutrino", "heavy neutrino", "heavy sterile neutrino", "neutrino portal"]},
+    {"name": "Coherent neutrino scattering (CEνNS)", "weight": 3, "phrases": ["CEνNS", "CEvNS", "coherent elastic neutrino nucleus scattering", "coherent neutrino scattering", "coherent neutrino nucleus scattering", "coherent elastic neutrino", "coherent elastic scattering + neutrino"]},
+    {"name": "Quenching factors & nuclear recoils", "weight": 3, "phrases": ["quenching factor", "nuclear recoil quenching", "nuclear recoil + quenching", "nuclear recoil + ionization yield", "Lindhard"]},
+    {"name": "Neutron lifetime", "weight": 3, "phrases": ["neutron lifetime", "neutron mean lifetime", "lifetime of the neutron", "lifetime of the free neutron", "free neutron decay", "neutron beta decay", "neutron decay"]},
+    {"name": "Tau neutrinos", "weight": 3, "phrases": ["tau neutrino", "ν_τ + neutrino flux", "ν_τ + neutrino detection", "ν_τ + neutrino beam"]},
+    {"name": "Neutrinos at lepton & muon colliders", "weight": 3, "phrases": ["muon collider + neutrino", "lepton collider + neutrino beam", "neutrino factory", "collider neutrino", "muon storage ring"]},
+    {"name": "Past activity of Sgr A*", "weight": 3, "phrases": ["Sgr A* + past", "Sgr A* + cosmic ray", "Sgr A* + neutrino", "Sgr A* + outburst", "Sgr A* + past activity", "Sagittarius A* + past", "Sagittarius A* + cosmic ray", "Sagittarius A* + neutrino", "Fermi bubble", "eROSITA bubble"]},
+    {"name": "Paleodetectors", "weight": 3, "phrases": ["paleo detector", "paleodetector", "mineral detector", "mineral detection", "ancient mineral", "fission track", "nuclear recoil track", "natural mineral + track"]},
+    {"name": "Reactor neutrinos & inverse beta decay", "weight": 2, "phrases": ["reactor antineutrino", "reactor neutrino", "reactor electron antineutrino", "inverse beta decay", "small modular reactor", "modular reactor", "antineutrino + reactor"]},
+    {"name": "Solar neutrinos", "weight": 2, "phrases": ["solar neutrino", "boron 8 neutrino", "8B neutrino"]},
+    {"name": "Atmospheric neutrinos", "weight": 2, "phrases": ["atmospheric neutrino"]},
+    {"name": "New physics with neutrinos", "weight": 2, "phrases": ["neutrino non standard interaction", "non standard neutrino interaction", "nonstandard interaction + neutrino", "non standard interaction + neutrino", "neutrino magnetic moment", "light mediator + neutrino", "neutrino electron scattering", "elastic neutrino electron scattering"]},
+    {"name": "Stopped-pion neutrinos", "weight": 2, "phrases": ["stopped pion", "pion decay at rest", "spallation neutron source + neutrino", "COHERENT + neutrino nucleus", "decay at rest + neutrino"]},
+    {"name": "Galactic centre cosmic rays", "weight": 2, "phrases": ["Galactic center + cosmic ray", "Galactic centre + cosmic ray", "cosmic ray + star formation"]},
+    {"name": "Sgr A* in general", "weight": 1, "phrases": ["Sgr A*", "Sagittarius A*"]},
+    {"name": "Neutrino mass & flavour models", "weight": 1, "phrases": ["modular flavor symmetry", "modular flavour symmetry", "neutrino flavor model", "neutrino mass model", "flavor symmetry + neutrino", "leptonic CP violation", "seesaw"]},
+    {"name": "Neutrino event simulation", "weight": 1, "phrases": ["neutrino event generator", "neutrino interaction generator", "GENIE + neutrino", "neutrino nucleus cross section"]}
+  ]
+}

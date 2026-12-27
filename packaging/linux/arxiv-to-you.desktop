@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=arXiv to you
+Comment=Daily reminders for the arXiv papers that matter to you
+Exec=arxiv-to-you
+Icon=arxiv-to-you
+Categories=Science;Education;
