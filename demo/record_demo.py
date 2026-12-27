@@ -67,9 +67,10 @@ win.show()
 
 ffmpeg = subprocess.Popen(
     [os.environ.get("FFMPEG", "ffmpeg"), "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra",
-     "-s", f"{int(W * SCALE)}x{int(H * SCALE)}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium",
+     "-s", f"{int(W * SCALE)}x{int(H * SCALE)}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "fast",
      "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", sys.argv[1]], stdin=subprocess.PIPE)
 mouse, ripple, caption, overlay, frames = QPointF(900, 660), 0.0, "", None, 0
+shot, fresh = None, 0                                  # last picture of the window; frames left to redraw it
 
 
 def font(size, bold=False):
@@ -88,10 +89,12 @@ def card(p, r, radius=10):
     p.drawRoundedRect(r, radius, radius)
 
 
-def frame(show_window=True):
-    global frames, ripple
-    for _ in range(3):
-        qt.processEvents()
+def frame(show_window=True, redraw=False):
+    global frames, ripple, shot, fresh
+    if redraw or fresh or shot is None:
+        for _ in range(3):
+            qt.processEvents()
+        shot, fresh = win.grab(), max(fresh - 1, 0)
     img = QImage(int(W * SCALE), int(H * SCALE), QImage.Format_RGB32)
     img.setDevicePixelRatio(SCALE)
     img.fill(MINT)
@@ -108,7 +111,7 @@ def frame(show_window=True):
         p.setPen(QColor("#1c2630"))
         p.setFont(font(13))
         p.drawText(QRectF(WIN.x() + 36, WIN.y(), 400, BAR), Qt.AlignVCenter, "arXiv to you")
-        p.drawPixmap(QPointF(WIN.x(), WIN.y() + BAR), win.grab())
+        p.drawPixmap(QPointF(WIN.x(), WIN.y() + BAR), shot)
         p.restore()
     if overlay:
         overlay(p)
@@ -133,6 +136,8 @@ def frame(show_window=True):
 
 
 def hold(seconds, **k):
+    global fresh
+    fresh = 3                                          # let the layout settle, then reuse the picture
     for _ in range(round(seconds * FPS)):
         frame(**k)
 
@@ -147,7 +152,8 @@ def spot(w, x=None):
 
 
 def move(target, seconds=0.6):
-    global mouse
+    global mouse, fresh
+    fresh = 2
     start, n = mouse, round(seconds * FPS)
     for i in range(1, n + 1):
         t = i / n
@@ -179,7 +185,7 @@ def scroll(to, seconds=0.8):
     for i in range(1, n + 1):
         t = i / n
         bar.setValue(round(start + (to - start) * (t * t * (3 - 2 * t))))
-        frame()
+        frame(redraw=True)
 
 
 LOGO = QPixmap(str(HERE.parent / "arxivtoyou/assets/icon.png"))
@@ -225,11 +231,12 @@ page = win.setup.findChild(QScrollArea)
 bar = page.verticalScrollBar()
 for i in range(20):
     bar.setValue(round(bar.maximum() * (i + 1) / 20))
-    frame()
+    frame(redraw=True)
 move(spot(find(QCheckBox, "With a desktop notification"), 10), 0.6)
 hold(1.2)
 click(find(QPushButton, "Find my first papers"))
-hold(0.7)
+caption = "It reads every new title and abstract in your categories"
+hold(1.6)
 finish_job()
 mouse = QPointF(mouse)
 n_new, n_hit = win.store.settings["last_new"], win.store.count("status='unread'")
@@ -258,7 +265,7 @@ def toast(p):
     p.drawText(QRectF(r.x() + 42, r.y() + 11, 300, 24), Qt.AlignVCenter, "arXiv to you")
     p.setPen(QColor("#1c2630"))
     p.setFont(font(16, True))
-    p.drawText(QRectF(r.x() + 16, r.y() + 42, 390, 24), Qt.AlignVCenter, notify.headline(top[:2], len(top[:2])))
+    p.drawText(QRectF(r.x() + 16, r.y() + 42, 390, 24), Qt.AlignVCenter, notify.headline(top, len(top)))
     p.setFont(font(14))
     for i, q in enumerate(top[:2]):
         p.drawText(QRectF(r.x() + 16, r.y() + 70 + 26 * i, 392, 24), Qt.AlignVCenter,
@@ -283,7 +290,7 @@ start, end = notify.event_time(win.store.settings, A.dt.datetime(2027, 1, 4, 9, 
 
 
 def mail(p):
-    r = QRectF(70, 60, 670, 550)
+    r = QRectF(70, 90, 670, 460)
     card(p, r)
     p.setPen(QColor("#1c2630"))
     p.setFont(font(20, True))
@@ -293,7 +300,7 @@ def mail(p):
     p.drawText(QRectF(r.x() + 28, r.y() + 52, 600, 24), Qt.AlignVCenter, "From arXiv to you, 9:00")
     p.save()
     p.translate(r.x() + 28, r.y() + 78)
-    doc.drawContents(p, QRectF(0, 0, 612, 455))
+    doc.drawContents(p, QRectF(0, 0, 612, 370))
     p.restore()
     c = QRectF(780, 150, 430, 330)
     card(p, c)
@@ -321,6 +328,7 @@ def mail(p):
 overlay = mail
 hold(4.2, show_window=False)
 overlay = None
+win.undo.hide()
 
 caption = "Fine-tune topics, people to follow and words to avoid"
 click(win.nav["research"], seconds=0.5)

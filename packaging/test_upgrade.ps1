@@ -31,7 +31,7 @@ Select-String -Path $log -Pattern 'Closing the older|Uninstalling version|older 
 if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw 'silent install failed' }
 if (-not (Select-String -Path $log -Pattern 'Uninstalling version 0.9.0' -Quiet)) { throw 'the uninstall step did not run' }
 Test-New 'silent'
-Start-Process "$dir\unins000.exe" '/VERYSILENT' -Wait; Start-Sleep 3
+Start-Process (Get-ItemProperty $app).UninstallString.Trim('"') '/VERYSILENT' -Wait; Start-Sleep 3
 if (Test-Path "$dir\arXiv to you.exe") { throw 'uninstall left the app behind' }
 # 2. the same by hand, photographing what a person sees
 Install-Old

@@ -122,7 +122,8 @@ begin
         if not Exec(OldUninstaller, Mode + ' /SUPPRESSMSGBOXES /NORESTART', '', SW_SHOW, ewWaitUntilTerminated, Code) then
           Code := -1;
         for I := 1 to 60 do begin
-          if not RegKeyExists(HKCU, AppKey) and not FileExists(AddBackslash(OldFolder) + '{#Exe}') then break;
+          if not RegKeyExists(HKCU, AppKey) and not FileExists(AddBackslash(OldFolder) + '{#Exe}') and
+             not FileExists(OldUninstaller) then break;
           Sleep(500);
         end;
         if RegKeyExists(HKCU, AppKey) or FileExists(AddBackslash(OldFolder) + '{#Exe}') then begin

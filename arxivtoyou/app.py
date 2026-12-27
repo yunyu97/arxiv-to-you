@@ -144,7 +144,8 @@ class ListPage(QWidget):
             self.sub.setText("Best matches first. Papers stay here, and in your reminders, until you mark them as read.")
             if not n:
                 self.rows.addSpacing(24)
-                self.rows.addWidget(label("Nothing waiting. The next check is " + self.win.next_check() + "." if
+                self.rows.addWidget(label("Reading the new papers. This takes a few seconds." if self.win.busy and
+                                          not st["last_check"] else "Nothing waiting. The next check is " + self.win.next_check() + "." if
                                           st["last_check"] else "No check has run yet. Press “Check now” to start."))
         elif self.view == "all":
             self.sub.setText(f"{n:,} recent papers in "
@@ -808,8 +809,8 @@ class Window(QMainWindow):
         self.apply_autostart()
         self.root.setCurrentWidget(self.main)
         self.root.removeWidget(self.setup)
-        self.go("reminders" if needs_email else "unread")
         self.check(first=True)
+        self.go("reminders" if needs_email else "unread")
 
     def guess_smtp(self):
         s = self.store.settings
