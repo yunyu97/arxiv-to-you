@@ -39,12 +39,15 @@ New-Item -Force -ItemType Directory $Shots | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $shell = New-Object -ComObject WScript.Shell
 $p = Start-Process $New -PassThru
-for ($i = 0; $i -lt 90 -and -not $p.HasExited; $i++) {
+$after = 0
+for ($i = 0; $i -lt 240 -and -not $p.HasExited; $i++) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
   $bmp.Save(("{0}\{1:d3}.png" -f $Shots, $i)); $g.Dispose(); $bmp.Dispose()
-  if ($i -in 6, 14, 22 -and $shell.AppActivate('Setup - arXiv to you')) { $shell.SendKeys('{ENTER}') }
+  if ($i -in 6, 14 -and $shell.AppActivate('Setup - arXiv to you')) { $shell.SendKeys('{ENTER}') }
+  # both pages are answered; a few pictures after the new version is registered show the last page
+  if ((Get-ItemProperty $app -ErrorAction Ignore).DisplayVersion -notin $null, '0.9.0') { if (++$after -gt 12) { break } }
   Start-Sleep -Milliseconds 350
 }
 Get-Process 'arXivToYou-windows-setup*' -ErrorAction Ignore | Stop-Process -Force
