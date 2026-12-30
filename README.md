@@ -27,6 +27,11 @@ week for new papers.
 
 A profile can also be tuned by hand: a file in `arxivtoyou/presets/` replaces the automatic topics for one website address.
 
+## Your papers
+
+Every paper shows its arXiv number, which you can select and copy or search for. **Save** keeps a paper on the Saved list, read or
+not, and **Download PDF** there puts it in your Downloads folder.
+
 ## Reminders
 
 - **Desktop notification** after the daily check, and again later that day if papers are still unread.

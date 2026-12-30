@@ -1,11 +1,14 @@
 """Small HTTP client: retries, a size cap, and arXiv's one-request-per-3-seconds rule."""
 import json
+import os
+import re
 import ssl
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 from . import __version__
 
@@ -66,6 +69,24 @@ def get(url, accept="*/*", timeout=45, tries=3):
                 _arxiv_last = time.monotonic()
                 _arxiv_lock.release()
     raise NetError(problem, status)
+
+
+def save_pdf(paper_id, title, folder):
+    """Download a paper's PDF as "2601.01234 Title.pdf"; an earlier download is kept. Returns the file."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", title)
+    name = " ".join(name.split())[:90].rstrip(" .")
+    f = Path(folder) / f"{paper_id.replace('/', '-')} {name}.pdf"
+    if not f.exists():
+        body = get(f"https://arxiv.org/pdf/{paper_id}", accept="application/pdf", timeout=90)
+        if not body.startswith(b"%PDF"):
+            raise NetError("arXiv has no PDF ready for this paper. Try again later, or open its arXiv page.")
+        part = f.with_suffix(".part")
+        try:
+            part.write_bytes(body)
+            os.replace(part, f)
+        except OSError as e:
+            raise NetError(f"Couldn't write to {folder}.") from e
+    return f
 
 
 def get_text(url, **kw):

@@ -54,7 +54,10 @@ class Store:
         self.db.execute("""CREATE TABLE IF NOT EXISTS papers(
             id TEXT PRIMARY KEY, title TEXT, abstract TEXT, authors TEXT, categories TEXT, main TEXT,
             published TEXT, seen TEXT, score INTEGER DEFAULT 0, reasons TEXT DEFAULT '[]',
-            status TEXT DEFAULT 'other', liked INTEGER DEFAULT 0, told INTEGER DEFAULT 0)""")
+            status TEXT DEFAULT 'other', liked INTEGER DEFAULT 0, told INTEGER DEFAULT 0,
+            saved INTEGER DEFAULT 0)""")
+        if "saved" not in [c[1] for c in self.db.execute("PRAGMA table_info(papers)")]:      # made by 1.0
+            self.db.execute("ALTER TABLE papers ADD COLUMN saved INTEGER DEFAULT 0")
         self.db.commit()
 
     def save(self):
@@ -112,7 +115,7 @@ class Store:
             self.db.executemany("UPDATE papers SET told=1 WHERE id=?", [(i,) for i in ids])
 
     def tidy(self, days=45):
-        """Forget papers that never mattered; keep everything flagged, read or liked."""
+        """Forget papers that never mattered; keep everything flagged, read, liked or saved."""
         old = (dt.date.today() - dt.timedelta(days=days)).isoformat()
         with self.lock, self.db:
-            self.db.execute("DELETE FROM papers WHERE status='other' AND liked=0 AND seen<?", (old,))
+            self.db.execute("DELETE FROM papers WHERE status='other' AND liked=0 AND saved=0 AND seen<?", (old,))

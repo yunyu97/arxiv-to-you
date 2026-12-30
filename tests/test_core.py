@@ -217,6 +217,38 @@ def test_old_calendar_choice_moves_off_outlook(store, monkeypatch):
     assert Store(store.dir).settings["calendar_via"] == "app"
 
 
+def test_saved_papers(tmp_path):
+    import sqlite3
+    db = sqlite3.connect(tmp_path / "papers.db")                                      # a database made by 1.0
+    db.execute("""CREATE TABLE papers(id TEXT PRIMARY KEY, title TEXT, abstract TEXT, authors TEXT, categories TEXT,
+        main TEXT, published TEXT, seen TEXT, score INTEGER DEFAULT 0, reasons TEXT DEFAULT '[]',
+        status TEXT DEFAULT 'other', liked INTEGER DEFAULT 0, told INTEGER DEFAULT 0)""")
+    db.execute("INSERT INTO papers(id,title,abstract,authors,categories,main,published,seen) "
+               "VALUES('2501.00009','Old','','[]','[]','hep-ph','2025-01-01','2025-01-01')")
+    db.commit()
+    db.close()
+    s = Store(tmp_path)
+    s.add([paper(1, "Kept"), paper(2, "Forgotten")], today="2025-01-01")
+    assert s.count("saved=1") == 0 and s.count("1") == 3
+    s.set("2501.00009", saved=1)
+    s.set("2601.00001", saved=1)
+    s.tidy()
+    assert {p["id"] for p in Store(tmp_path).papers("saved=1")} == {p["id"] for p in s.papers()} == {"2501.00009", "2601.00001"}
+
+
+def test_pdf_download(tmp_path, monkeypatch):
+    from arxivtoyou import net
+    asked = []
+    monkeypatch.setattr(net, "get", lambda url, **k: asked.append(url) or b"%PDF-1.5 x")
+    f = net.save_pdf("hep-ph/9901001", 'What is: "a/b"? ' + "long " * 60, tmp_path)
+    assert f.name.startswith("hep-ph-9901001 What is a b") and len(f.name) < 120 and f.read_bytes()[:4] == b"%PDF"
+    assert net.save_pdf("hep-ph/9901001", 'What is: "a/b"? ' + "long " * 60, tmp_path) == f and len(asked) == 1
+    monkeypatch.setattr(net, "get", lambda url, **k: b"<html>")
+    with pytest.raises(net.NetError):
+        net.save_pdf("2601.00001", "T", tmp_path)
+    assert [x.name for x in tmp_path.iterdir()] == [f.name]
+
+
 def test_calendar_event(store):
     s = dict(store.settings, calendar_time="10:00", calendar_minutes=30)
     a, b = notify.event_time(s, dt.datetime(2026, 1, 5, 9, 0))

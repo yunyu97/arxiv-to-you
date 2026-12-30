@@ -7,14 +7,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLockFile, Qt, QTimer, QUrl
+from PySide6.QtCore import QLockFile, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QPainter
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit,
                                QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QRadioButton, QStackedWidget,
                                QSystemTrayIcon, QVBoxLayout, QWidget)
 
-from . import APP_NAME, __version__, arxiv, autostart, notify, service, sources
+from . import APP_NAME, __version__, arxiv, autostart, net, notify, service, sources
 from .rank import LEVELS
 from .store import Store
 from .text import norm, parse_time, readable
@@ -47,7 +47,7 @@ class PaperRow(QWidget):
         title.opened.connect(lambda: self.open("abs"))
         v.addWidget(title)
         bits = [notify.people(paper), paper["primary"], nice_date(paper["published"]), match_word(paper["score"])]
-        v.addWidget(label(readable("  ·  ".join(b for b in bits if b)), "soft", select=True))
+        v.addWidget(label(f"arXiv:{paper['id']} · " + readable("  ·  ".join(b for b in bits if b)), "soft", select=True))
         reasons = notify.why(paper)
         if reasons:
             tags = QHBoxLayout()
@@ -69,17 +69,22 @@ class PaperRow(QWidget):
         self.more = button("Abstract", self.toggle, "link")
         acts = [self.more, button("arXiv page", lambda: self.open("abs"), "link"),
                 button("PDF", lambda: self.open("pdf"), "link")]
+        if view == "saved":
+            acts.append(button("Download PDF", lambda: win.save_pdf(paper), "link", "Put the PDF in your Downloads folder"))
+        acts.insert(0, button("Unsave" if paper["saved"] else "Save",
+                              lambda: win.act(paper, saved=0 if paper["saved"] else 1), "link",
+                              "Take it off your Saved list" if paper["saved"] else "Keep it on your Saved list"))
         if view == "unread":
             acts = [button("Mark as read", lambda: win.act(paper, status="read"))] + acts
         elif view == "read":
             acts = [button("Move back to To read", lambda: win.act(paper, status="unread", told=1))] + acts
-        elif paper["status"] in ("other", "no"):
+        elif paper["status"] in ("other", "no") and view != "saved":
             acts = [button("Add to To read", lambda: win.act(paper, status="unread", told=1))] + acts
-        if paper["status"] != "no":
+        if paper["status"] != "no" and view != "saved":
             acts.append(button("Stop favouring this" if paper["liked"] else "More like this",
                                lambda: win.act(paper, liked=0 if paper["liked"] else 1), "link",
                                "Teach the ranking to look for papers like this one"))
-        if paper["status"] in ("unread", "other"):
+        if paper["status"] in ("unread", "other") and view != "saved":
             acts.append(button("Not for me", lambda: win.act(paper, status="no", liked=0), "link",
                                "Hide it and rank similar papers lower"))
         v.addLayout(row(*acts, gap=4))
@@ -94,7 +99,7 @@ class PaperRow(QWidget):
 
 
 class ListPage(QWidget):
-    TITLES = {"unread": "To read", "all": "All new papers", "read": "Finished"}
+    TITLES = {"unread": "To read", "all": "All new papers", "read": "Finished", "saved": "Saved"}
 
     def __init__(self, win, view):
         super().__init__()
@@ -109,7 +114,7 @@ class ListPage(QWidget):
         self.sub = label("", "soft")
         v.addWidget(self.sub)
         self.find = QLineEdit()
-        self.find.setPlaceholderText("Search titles, authors and abstracts")
+        self.find.setPlaceholderText("Search titles, authors, abstracts and arXiv numbers")
         self.find.setClearButtonEnabled(True)
         self.find.setVisible(view != "unread")
         self.wait = QTimer(self, singleShot=True, interval=250)
@@ -127,12 +132,13 @@ class ListPage(QWidget):
         where, args, order = {
             "unread": ("status='unread'", (), "score DESC, published DESC"),
             "all": ("seen>=?", ((dt.date.today() - dt.timedelta(days=14)).isoformat(),), "score DESC, published DESC"),
-            "read": ("status='read'", (), "seen DESC, score DESC")}[self.view]
+            "read": ("status='read'", (), "seen DESC, score DESC"),
+            "saved": ("saved=1", (), "published DESC")}[self.view]
         papers = s.papers(where, args, order)
         words = norm(self.find.text()).split()
         if words:
             papers = [p for p in papers if all(
-                w in norm(p["title"] + " " + " ".join(p["authors"]) + " " + p["abstract"]) for w in words)]
+                w in norm(p["title"] + " " + " ".join(p["authors"]) + " " + p["abstract"] + " arXiv:" + p["id"]) for w in words)]
         clear(self.rows)
         for p in papers[:self.shown]:
             self.rows.addWidget(PaperRow(p, self.win, self.view))
@@ -151,6 +157,9 @@ class ListPage(QWidget):
         elif self.view == "all":
             self.sub.setText(f"{n:,} recent papers in "
                              + ", ".join(s.profile.get("categories", [])) + ", best matches first.")
+        elif self.view == "saved":
+            self.sub.setText(f"{n} paper{'s' * (n != 1)} you saved. They stay here until you remove them." if n or words else
+                             "Press “Save” under any paper to keep it here.")
         else:
             self.sub.setText(f"{n} paper{'s' * (n != 1)} you marked as read.")
         if words and not n:
@@ -661,7 +670,7 @@ class Window(QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(self.icon)
         self.resize(1080, 760)
-        self.setMinimumSize(760, 520)
+        self.setMinimumSize(900, 520)
         self.tray = QSystemTrayIcon(self.icon, self)
         menu = QMenu()
         for text, slot in (("Open arXiv to you", self.reveal), ("Check now", lambda: self.check()),
@@ -708,6 +717,7 @@ class Window(QMainWindow):
         self.stack = QStackedWidget()
         group = QButtonGroup(self)
         for key, text, w in (("unread", "To read", ListPage(self, "unread")), ("all", "All new papers", ListPage(self, "all")),
+                             ("saved", "Saved", ListPage(self, "saved")),
                              ("read", "Finished", ListPage(self, "read")), ("research", "My research", ResearchPage(self)),
                              ("reminders", "Reminders", RemindersPage(self))):
             b = button(text, lambda key=key: self.go(key), "nav")
@@ -835,7 +845,7 @@ class Window(QMainWindow):
     def act(self, paper, **values):
         self.undo_state = (paper["id"], {k: paper[k] for k in values})
         self.store.set(paper["id"], **values)
-        said = {"read": "Marked as read.", "no": "Hidden. Similar papers will rank lower.",
+        said = ("Saved." if values["saved"] else "Removed from Saved.") if "saved" in values else {"read": "Marked as read.", "no": "Hidden. Similar papers will rank lower.",
                 "unread": "Added to To read."}.get(values.get("status")) or (
             "Papers like this will rank higher." if values.get("liked") else "No longer favoured.")
         self.undo_text.setText(said)
@@ -844,6 +854,12 @@ class Window(QMainWindow):
         self.show_page()
         if "liked" in values or values.get("status") == "no":
             self.rescore_soon()
+
+    def save_pdf(self, paper):
+        folder = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
+        self.update_status("Downloading the PDF…")
+        Job(lambda _: net.save_pdf(paper["id"], readable(paper["title"]), folder),
+            lambda f: self.update_status(f"PDF saved in your {f.parent.name} folder."), self.update_status)
 
     def do_undo(self):
         pid, values = self.undo_state
