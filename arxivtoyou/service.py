@@ -2,7 +2,7 @@
 import datetime as dt
 import json
 
-from . import arxiv
+from . import arxiv, notify
 from .rank import LEVELS, Ranker
 
 
@@ -49,6 +49,33 @@ def due(store, now=None):
     if now.weekday() >= 5 and not s["weekends"]:
         return False
     return now.strftime("%H:%M") >= s["time"]
+
+
+def set_slot(store, papers, now=None):
+    """Keep a reading time in the app itself. Papers from a slot still ahead are carried over."""
+    s = store.settings
+    start, _ = notify.event_time(s, now)
+    ids = list(dict.fromkeys(s["slot"].get("ids", []) + [p["id"] for p in papers]))
+    s["slot"] = {"start": start.isoformat(), "minutes": int(s["calendar_minutes"]), "ids": ids}
+    store.save()
+    return start
+
+
+def slot_papers(store):
+    ids = store.settings["slot"].get("ids", [])
+    return [p for p in store.papers("status='unread'", order="score DESC") if p["id"] in ids] if ids else []
+
+
+def take_slot(store, now=None):
+    """The unread papers of a reading time that has come, once. A slot missed by half a day is dropped."""
+    now, slot = now or dt.datetime.now(), store.settings["slot"]
+    if not slot or now < dt.datetime.fromisoformat(slot["start"]):
+        return []
+    late = now - dt.datetime.fromisoformat(slot["start"]) > dt.timedelta(hours=12)
+    papers = [] if late else slot_papers(store)
+    store.settings["slot"] = {}
+    store.save()
+    return papers
 
 
 def nudge_due(store, now=None):

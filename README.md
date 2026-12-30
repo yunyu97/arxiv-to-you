@@ -31,8 +31,9 @@ A profile can also be tuned by hand: a file in `arxivtoyou/presets/` replaces th
 
 - **Desktop notification** after the daily check, and again later that day if papers are still unread.
 - **Email** through your own mail account. Use an app password; it is stored in the computer's password store, never in a file.
-- **Calendar**: a reading slot with the papers in its notes. It goes straight into classic Outlook or Apple Calendar, opens in
-  your calendar app ready to save, or travels as an invitation with the email (Google Calendar, Outlook.com).
+- **Reading time**: a slot on days with new papers. On Windows and Linux the app can keep it itself and notify you when it
+  starts, with no calendar needed. Or it goes straight into classic Outlook or Apple Calendar, opens in your calendar app
+  ready to save (Linux), or travels as an invitation with the email (Google Calendar, Outlook.com).
 
 The app must be running, so it starts with the computer and stays by the clock. If the computer was off, it catches up on every
 day it missed.

@@ -12,8 +12,9 @@ DEFAULTS = {
     "time": "09:00", "weekends": False, "level": "balanced", "autostart": True, "setup_done": False,
     "desktop": True, "nudge": True, "nudge_time": "16:00",
     "email": False, "email_to": "", "smtp_user": "", "smtp_host": "", "smtp_port": 465, "smtp_security": "ssl",
-    "calendar": False, "calendar_via": "app", "calendar_time": "10:00", "calendar_minutes": 30,
+    "calendar": False, "calendar_via": "app" if sys.platform == "darwin" else "here", "calendar_time": "10:00", "calendar_minutes": 30,
     "last_check": "", "last_done": "", "last_nudge": "", "last_sync": "", "last_new": 0, "outbox": [],
+    "slot": {},                    # the reading time this app keeps itself: start, minutes, ids
 }
 
 
@@ -45,6 +46,8 @@ class Store:
             except (OSError, ValueError):
                 continue
         self.settings = {**copy.deepcopy(DEFAULTS), **data.get("settings", {})}
+        if sys.platform == "win32" and self.settings["calendar_via"] == "app":
+            self.settings["calendar_via"] = "here"     # 1.0.0 opened an .ics file, which on Windows means Outlook
         self.profile = data.get("profile", {})
         self.db = sqlite3.connect(self.dir / "papers.db", check_same_thread=False)
         self.db.row_factory = sqlite3.Row

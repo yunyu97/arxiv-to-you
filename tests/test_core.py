@@ -190,6 +190,33 @@ def test_settings_survive_a_damaged_file(store):
     assert Store(store.dir).profile["categories"] == ["hep-ph"]
 
 
+def test_reading_time_kept_by_the_app(store):
+    store.add([paper(1, "Solar neutrinos"), paper(2, "Heavy neutral leptons")])
+    ids = [p["id"] for p in store.papers()]
+    for i in ids:
+        store.set(i, status="unread")
+    nine = dt.datetime(2026, 1, 5, 9, 0)
+    store.settings.update(calendar_time="10:00", calendar_minutes=30)
+    assert service.set_slot(store, store.papers()[:1], nine) == dt.datetime(2026, 1, 5, 10, 0)
+    service.set_slot(store, store.papers()[1:], nine)                                 # joins the slot still ahead
+    assert Store(store.dir).settings["slot"]["ids"] == ids                            # survives a restart
+    assert service.take_slot(store, nine) == []
+    store.set(ids[0], status="read")
+    assert [p["id"] for p in service.take_slot(store, nine.replace(hour=10))] == ids[1:]
+    assert service.take_slot(store, nine.replace(hour=11)) == []                      # only once
+    service.set_slot(store, store.papers(), nine)
+    assert service.take_slot(store, dt.datetime(2026, 1, 6, 9, 0)) == [] and store.settings["slot"] == {}
+
+
+def test_old_calendar_choice_moves_off_outlook(store, monkeypatch):
+    store.settings["calendar_via"] = "app"
+    store.save()
+    monkeypatch.setattr("sys.platform", "win32")
+    assert Store(store.dir).settings["calendar_via"] == "here"
+    monkeypatch.setattr("sys.platform", "darwin")
+    assert Store(store.dir).settings["calendar_via"] == "app"
+
+
 def test_calendar_event(store):
     s = dict(store.settings, calendar_time="10:00", calendar_minutes=30)
     a, b = notify.event_time(s, dt.datetime(2026, 1, 5, 9, 0))

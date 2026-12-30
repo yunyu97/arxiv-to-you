@@ -141,7 +141,8 @@ class ListPage(QWidget):
             self.rows.addLayout(row(button(f"Show more ({len(papers) - self.shown} left)", self.show_more)))
         n = len(papers)
         if self.view == "unread":
-            self.sub.setText("Best matches first. Papers stay here, and in your reminders, until you mark them as read.")
+            self.sub.setText("Best matches first. Papers stay here, and in your reminders, until you mark them as read."
+                             + self.win.reading_time())
             if not n:
                 self.rows.addSpacing(24)
                 self.rows.addWidget(label("Reading the new papers. This takes a few seconds." if self.win.busy and
@@ -269,7 +270,7 @@ class SetupPage(QWidget):
         self.v.addLayout(row(label("Every weekday at", wrap=False), time))
         desktop = check("With a desktop notification", True, lambda *_: None)
         email = check("By email", False, lambda *_: None)
-        cal = check("With a reading slot in my calendar", False, lambda *_: None)
+        cal = check("With a reading time" if sys.platform == "win32" else "With a reading slot in my calendar", False, lambda *_: None)
         auto = check("Start with the computer, so reminders arrive without opening the app", True, lambda *_: None)
         for w in (desktop, email, cal, auto):
             self.v.addWidget(w)
@@ -542,8 +543,8 @@ class RemindersPage(QWidget):
         v.addWidget(check("Email me new papers", s["email"], lambda on: (self.set("email", on), self.refresh())))
         if s["email"]:
             self.email_form()
-        section("Calendar")
-        v.addWidget(check("Add a reading slot on days with new papers", s["calendar"],
+        section("Reading time")
+        v.addWidget(check("Set aside time on days with new papers", s["calendar"],
                           lambda on: (self.set("calendar", on), self.refresh())))
         if s["calendar"]:
             self.calendar_form()
@@ -612,10 +613,13 @@ class RemindersPage(QWidget):
     def calendar_form(self):
         s, v = self.win.store.settings, self.v
         via = Combo()
+        if sys.platform != "darwin":
+            via.addItem("Remind me from this app, no calendar needed", "here")
         if notify.outlook_installed():
             via.addItem("Add straight to Outlook (classic)", "outlook")
-        via.addItem("Add straight to Apple Calendar" if sys.platform == "darwin" else
-                    "Open the event in my calendar app, ready to save", "app")
+        if sys.platform != "win32":                    # there, .ics files only ever open Outlook
+            via.addItem("Add straight to Apple Calendar" if sys.platform == "darwin" else
+                        "Open the event in my calendar app, ready to save", "app")
         via.addItem("Invitation by email (Google Calendar, Outlook.com…)", "email")
         via.setCurrentIndex(max(0, via.findData(s["calendar_via"])))
         self.set("calendar_via", via.currentData())
@@ -638,7 +642,7 @@ class RemindersPage(QWidget):
             if s["calendar_via"] == "email":
                 note.setText("Use “Send a test email” above to check this one.")
             elif not papers:
-                note.setText("There are no papers waiting to put in a test event.")
+                note.setText("There are no papers waiting to try this with.")
             else:
                 self.win.calendar(papers, note.setText)
         v.addLayout(row(button("Try it with the papers waiting now", test)))
@@ -879,6 +883,13 @@ class Window(QMainWindow):
             self.store.save()
             top = self.store.papers("status='unread'", order="score DESC", limit=1)[0]
             self.toast(notify.headline([], self.store.count("status='unread'")), readable(top["title"]))
+        papers = service.take_slot(self.store, now)
+        if papers:
+            n = len(papers)
+            self.toast(f"Time to read {n} arXiv paper{'s' * (n != 1)}",
+                       "\n".join(notify.shorten(readable(p["title"]), 90) for p in papers[:2]))
+            if self.stack.currentWidget() is self.pages["unread"]:
+                self.show_page()
         if self.store.settings["outbox"] and (not self.mail_at or now >= self.mail_at):
             self.send_mail()
 
@@ -939,8 +950,21 @@ class Window(QMainWindow):
             self.store.save()
             self.send_mail()
 
+    def reading_time(self):
+        slot = self.store.settings["slot"]
+        if not slot or not service.slot_papers(self.store):
+            return ""
+        start = dt.datetime.fromisoformat(slot["start"])
+        day = {0: "today", 1: "tomorrow"}.get((start.date() - dt.date.today()).days, nice_date(slot["start"]))
+        return f"\nReading time: {day} at {start:%H:%M}, {slot['minutes']} minutes."
+
     def calendar(self, papers, say=None):
         s = dict(self.store.settings)
+        if s["calendar_via"] == "here":
+            start = service.set_slot(self.store, papers)
+            if say:
+                say(f"Reading time set for {start:%H:%M}. You'll get a notification then.")
+            return
 
         def open_file(f):
             return QDesktopServices.openUrl(QUrl.fromLocalFile(str(f)))
